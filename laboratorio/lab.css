@@ -10,6 +10,7 @@
   --sans: 'Inter', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--texto); font-family: var(--sans); }
 button, label.btn { font: inherit; color: inherit; cursor: pointer; }
 
