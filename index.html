@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Datia</title>
+  <!-- Ícono y modo app: en iPad o Android, "Agregar a inicio" la abre a pantalla completa como una app -->
+  <link rel="icon" type="image/png" sizes="32x32" href="img/logo-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="img/logo-192.png" />
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Datia" />
+  <!-- Todo se carga desde la carpeta vendor: la app funciona sin internet -->
+  <link rel="stylesheet" href="vendor/fonts/fonts.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body class="arrancando">
+  <!-- Pantalla de arranque: se muestra antes de que cargue la escena 3D -->
+  <div id="arranque" aria-live="polite">
+    <div class="arr-centro">
+      <img class="arr-icono" src="img/logo-arranque.png" alt="Datia" width="260" height="260" />
+      <div class="arr-nombre">Datia</div>
+      <div class="arr-lema">Analítica de la atención del cliente</div>
+      <div class="arr-barra"><i id="arr-prog"></i></div>
+      <div class="arr-estado" id="arr-estado">Iniciando…</div>
+    </div>
+    <div class="arr-pie">🔒 El video se procesa en tu local · Minimarket Carlos Mendoza</div>
+  </div>
+  <script>
+    // Avance de la carga mientras se descargan los módulos
+    window.arranque = { t0: performance.now(), listo: false }
+    ;(function () {
+      const pasos = ['Cargando el gemelo digital…', 'Conectando 4 cámaras…', 'Calculando la atención de hoy…', 'Preparando tus recomendaciones…']
+      let i = 0
+      const est = document.getElementById('arr-estado'), prog = document.getElementById('arr-prog')
+      const tick = () => {
+        if (window.arranque.listo) return
+        est.textContent = pasos[Math.min(i, pasos.length - 1)]
+        prog.style.width = Math.min(88, 18 + i * 22) + '%'
+        i++
+        window.arranque.timer = setTimeout(tick, 620)
+      }
+      setTimeout(tick, 450)
+      // Si algo impide cargar la app, se avisa en lugar de quedarse esperando
+      setTimeout(() => {
+        if (!window.arranque.listo) est.textContent = 'Esto está tardando. Abre Datia con Abrir Datia.command'
+      }, 15000)
+    })()
+  </script>
+
+  <div id="app">
+    <main id="escena">
+      <!-- HUD superior izquierdo -->
+      <div class="hud hud-tl">
+        <div class="hud-line"><span id="h-cams">4 CÁMARAS</span> // <span id="h-tracked">0 DETECTADOS</span> // <span id="h-portals">25 MARCADORES</span></div>
+        <div class="hud-sub">DATIA SPATIAL · MINIMARKET CARLOS MENDOZA</div>
+        <div class="sello" title="Datia procesa el video dentro del local y solo guarda datos de atención, nunca imágenes ni rostros"><span class="candado">🔒</span> PROCESADO EN EL LOCAL · SIN ROSTROS · SIN IMÁGENES GUARDADAS</div>
+      </div>
+
+      <!-- Barra de controles -->
+      <div class="hud hud-top">
+        <div class="seg" id="modo">
+          <button data-v="rgb" class="on" title="Vista real del local">VISTA REAL</button>
+          <button data-v="calor" title="Mapa de calor de lo que más se mira (H)">ATENCIÓN</button>
+        </div>
+        <div class="seg" id="periodo">
+          <button data-v="live">EN VIVO</button>
+          <button data-v="dia" class="on">HOY</button>
+          <button data-v="semana">SEMANA</button>
+          <button data-v="mes">MES</button>
+        </div>
+        <div class="seg contador">
+          <button id="menos">−</button>
+          <span><b id="npersonas">3</b> CLIENTES</span>
+          <button id="mas">+</button>
+        </div>
+        <div class="seg" id="velocidad" title="Velocidad de la simulación">
+          <button data-v="1" class="on">1X</button>
+          <button data-v="4">4X</button>
+          <button data-v="16">16X</button>
+        </div>
+        <button class="btn pista" id="btn-webcam" title="Usa tu webcam para controlar la mirada de un comprador">● PROBAR CON MI CÁMARA</button>
+      </div>
+
+      <!-- Estado superior derecho -->
+      <div class="hud hud-tr">
+        <button class="btn demo" id="btn-demo" title="Recorrido automático para la exposición (D)">▶ MODO DEMO</button>
+        <span class="live-dot"></span> EN VIVO <span id="reloj">--:--:--</span>
+        <button class="btn" id="btn-panel" title="Mostrar u ocultar el panel">PANEL</button>
+      </div>
+
+      <!-- Vista de la cámara seleccionada -->
+      <div class="feed" id="feed">
+        <div class="feed-bar"><span class="rec"></span><span class="feed-cam">FOSCAM_2</span><span class="anon">ANÓNIMO</span><span class="feed-time"></span><button class="x" id="btn-feed" title="Ocultar">×</button></div>
+        <canvas></canvas>
+      </div>
+
+      <!-- Webcam con pose real -->
+      <div class="feed webcam" id="webcam" hidden>
+        <div class="feed-bar"><span class="rec"></span><span class="feed-cam">MI CÁMARA · POSE</span><span class="feed-time"></span></div>
+        <div class="webcam-body"><video playsinline muted></video><canvas></canvas><div class="webcam-msg"></div></div>
+      </div>
+
+      <!-- Leyenda -->
+      <div class="hud hud-bl">
+        <div><i class="sw cam"></i>CÁMARA</div>
+        <div><i class="sw sel"></i>CÁMARA ACTIVA</div>
+        <div><i class="sw det"></i>CLIENTE DETECTADO</div>
+        <div><i class="sw dir"></i>DIRECCIÓN DE MIRADA</div>
+        <div><i class="sw por"></i>MARCADOR</div>
+        <div><i class="sw wat"></i>PRODUCTO MIRADO</div>
+        <div id="leyenda-calor" hidden class="calor-leyenda"><span>POCA</span><i></i><span>MUCHA</span></div>
+      </div>
+
+      <!-- Selector de cámara -->
+      <div class="hud hud-br">
+        <label class="cam-select"><span class="tri">▼</span><select id="sel-cam"></select></label>
+        <button class="btn" id="btn-seguir" title="Seguir a un cliente (T)">SEGUIR CLIENTE</button>
+        <button class="btn" id="btn-pov" title="Ver desde la cámara seleccionada">VISTA DE CÁMARA</button>
+        <button class="btn" id="btn-fit" title="Vista general (F)">VISTA GENERAL</button>
+      </div>
+
+      <!-- Subtítulos del modo demo -->
+      <div id="demo-caja" hidden>
+        <div class="demo-paso"><span id="demo-n">1 / 6</span><button id="demo-salir" title="Salir del modo demo (Esc)">SALIR ×</button></div>
+        <div id="demo-txt"></div>
+        <div class="demo-barra"><i id="demo-prog"></i></div>
+      </div>
+    </main>
+
+    <!-- Panel de analítica comercial -->
+    <aside id="panel">
+      <header>
+        <img class="logo" src="img/logo-64.png" alt="Datia" width="34" height="34" />
+        <div>
+          <div class="marca">Datia <span>SPATIAL</span></div>
+          <div class="sub">Análisis del shopper en punto de venta</div>
+        </div>
+      </header>
+
+      <nav class="tabs" id="tabs">
+        <button data-tab="resumen" class="on">RESUMEN</button>
+        <button data-tab="detalle">DETALLE</button>
+        <button data-tab="whatsapp">WHATSAPP</button>
+      </nav>
+
+      <!-- RESUMEN: lo que el dueño necesita saber -->
+      <div class="tab" data-tab="resumen">
+        <section>
+          <h4>INDICADORES · <span id="k-etq">HOY</span></h4>
+          <div class="kpis">
+            <div><small>Visitantes</small><b id="k-visit">0</b></div>
+            <div><small>Miradas a producto</small><b id="k-miradas">0</b></div>
+            <div><small>Conversión mirada a compra</small><b id="k-conv">0%</b></div>
+            <div><small>Atención por visitante</small><b id="k-dwell">0 s</b></div>
+          </div>
+        </section>
+        <section class="destacado">
+          <h4>SE MIRAN PERO NO SE VENDEN</h4>
+          <p class="ayuda">Productos con más miradas que no terminaron en compra</p>
+          <div id="perdidos"></div>
+        </section>
+        <section>
+          <h4>ACCIONES DE LA SEMANA</h4>
+          <ol id="acciones"></ol>
+        </section>
+      </div>
+
+      <!-- DETALLE: análisis completo -->
+      <div class="tab" data-tab="detalle" hidden>
+        <section>
+          <h4>ATENCIÓN POR GÓNDOLA</h4>
+          <div id="zonas"></div>
+        </section>
+        <section>
+          <h4>EMBUDO POR PRODUCTO</h4>
+          <table>
+            <thead><tr><th>Producto</th><th title="Miradas">Mir.</th><th title="Tomados">Tom.</th><th title="Comprados">Com.</th><th title="Conversión">Conv.</th></tr></thead>
+            <tbody id="tabla"></tbody>
+          </table>
+        </section>
+        <section>
+          <h4>TODAS LAS RECOMENDACIONES</h4>
+          <ul id="recs"></ul>
+        </section>
+      </div>
+
+      <!-- WHATSAPP: resumen que recibe el dueño -->
+      <div class="tab" data-tab="whatsapp" hidden>
+        <section>
+          <h4>RESUMEN SEMANAL POR WHATSAPP</h4>
+          <p class="ayuda">Así recibe el dueño su informe cada lunes, sin entrar a ninguna plataforma</p>
+          <div class="telefono">
+            <div class="wa-top"><span class="wa-avatar">D</span><div><b>Datia</b><small>cuenta de empresa</small></div></div>
+            <div class="wa-chat"><div class="wa-msg" id="wa-msg"></div></div>
+          </div>
+          <button class="btn wa-enviar" id="wa-enviar">ENVIAR RESUMEN DE PRUEBA</button>
+        </section>
+      </div>
+
+      <footer>Datia V2 · Prototipo académico · Pose, mirada y ventas simuladas salvo el modo con cámara. El video se procesa en el local y no se guardan imágenes.</footer>
+    </aside>
+  </div>
+
+  <!-- Aviso si se abre con doble clic (file://): los módulos y la webcam no funcionan así -->
+  <div id="aviso-file" hidden>
+    <div class="aviso-caja">
+      <h2>Abre Datia desde el servidor local</h2>
+      <p>Abriste el archivo con doble clic. Así el navegador bloquea la escena 3D y la cámara.</p>
+      <p>Haz doble clic en <b>Abrir Datia.command</b> dentro de la carpeta <b>Datia V2</b>, o ejecuta en la Terminal</p>
+      <code>cd ~/Desktop/"Datia V2" &amp;&amp; python3 -m http.server 8123</code>
+      <p>y entra a <a href="http://localhost:8123">http://localhost:8123</a></p>
+    </div>
+  </div>
+  <script>
+    if (location.protocol === 'file:') document.getElementById('aviso-file').hidden = false
+  </script>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

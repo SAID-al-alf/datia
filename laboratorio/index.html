@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Datia · Laboratorio de video</title>
+  <link rel="icon" type="image/png" href="../img/logo-32.png" />
+  <link rel="stylesheet" href="../vendor/fonts/fonts.css" />
+  <link rel="stylesheet" href="lab.css" />
+</head>
+<body>
+  <header>
+    <img src="../img/logo-64.png" alt="Datia" width="34" height="34" />
+    <div>
+      <div class="marca">Datia <span>LABORATORIO</span></div>
+      <div class="sub">Prueba con un video grabado · sección aparte de la app</div>
+    </div>
+    <div class="acciones">
+      <label class="btn">CARGAR OTRO VIDEO<input id="archivo" type="file" accept="video/*" hidden /></label>
+      <button id="analizar" class="btn oro">ANALIZAR</button>
+      <button id="reproducir" class="btn" disabled>▶ REPRODUCIR</button>
+      <button id="exportar" class="btn" disabled>EXPORTAR VIDEO</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="escena">
+      <div class="lienzo">
+        <canvas id="lienzo"></canvas>
+        <div id="aviso" class="aviso">Pulsa <b>ANALIZAR</b> para que la IA recorra el video cuadro por cuadro.</div>
+      </div>
+      <div class="barra-tiempo"><input id="tiempo" type="range" min="0" max="1000" value="0" /></div>
+      <div class="opciones">
+        <label><input id="o-esqueleto" type="checkbox" checked /> ESQUELETOS</label>
+        <label title="Necesita ver la cara de las personas"><input id="o-mirada" type="checkbox" /> MIRADA (BETA)</label>
+        <label title="Necesita ver la cara de las personas"><input id="o-calor" type="checkbox" /> MAPA DE CALOR (BETA)</label>
+        <label><input id="o-zonas" type="checkbox" /> ZONAS</label>
+        <label><input id="o-rostros" type="checkbox" checked /> OCULTAR ROSTROS</label>
+        <span id="estado" class="estado">LISTO</span>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h2>RESUMEN DEL VIDEO</h2>
+      <div class="kpis">
+        <div class="kpi"><small>Personas detectadas</small><b id="k-personas">–</b></div>
+        <div class="kpi"><small>Tiempo promedio en el pasillo</small><b id="k-tiempo">–</b></div>
+        <div class="kpi"><small>Tiempo total observado</small><b id="k-total">–</b></div>
+        <div class="kpi"><small>Máximo a la vez</small><b id="k-max">–</b></div>
+      </div>
+      <h2>ATENCIÓN POR ZONA · BETA</h2>
+      <p class="nota">La mirada solo es confiable si la cámara ve la cara de los clientes. Con personas de espaldas, la IA puede confundir el lado al que miran.</p>
+      <div id="zonas" class="zonas"></div>
+      <h2>PERSONAS</h2>
+      <div id="personas" class="personas"></div>
+      <p class="nota">Prueba académica. La IA estima hacia dónde apunta la cabeza, no los ojos. No se guardan imágenes y los rostros se pixelan. Video de prueba tomado de un banco de videos.</p>
+    </aside>
+  </main>
+
+  <!-- Si se abre con doble clic (file://), el navegador bloquea la IA. La página busca el
+       servidor de Datia y, si está abierto, se cambia sola a la dirección correcta. -->
+  <div id="aviso-file" class="aviso-file" hidden>
+    <div>
+      <h2 id="af-titulo">Buscando Datia…</h2>
+      <p id="af-texto">Un momento.</p>
+      <p><a id="af-link" class="btn oro" href="http://localhost:8123/laboratorio/">ABRIR LABORATORIO</a></p>
+    </div>
+  </div>
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('aviso-file').hidden = false
+      const url = 'http://localhost:8123/laboratorio/'
+      // se prueba si el servidor de Datia responde cargando su logo (permitido desde un archivo)
+      const prueba = new Image()
+      prueba.onload = () => location.replace(url)
+      prueba.onerror = () => {
+        document.getElementById('af-titulo').textContent = 'Primero abre Datia'
+        document.getElementById('af-texto').innerHTML = 'El laboratorio usa el mismo servidor que Datia. Haz doble clic en <b>Abrir Datia.command</b> (o en <b>Abrir Laboratorio.command</b>), deja abierta su ventana negra y vuelve a abrir este archivo. También puedes pulsar el botón cuando Datia ya esté abierta.'
+      }
+      prueba.src = 'http://localhost:8123/img/logo-32.png?' + Date.now()
+    }
+  </script>
+  <script type="module" src="lab.js"></script>
+</body>
+</html>
